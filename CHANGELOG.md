@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [1.3.0] - 2026-12-22
+
 ### Fixed
 * EX7과 EX8에서 선택 표시가 없는 다른 행의 흉피 계열 소재를 눌렀을 때 기존 등급이 남거나 소재가 해제되던 문제를 수정했습니다.
 * 괴이 등급과 소재를 바꿀 때 표에서 해제된 조건이 필터에 남아 결과가 사라지던 문제를 수정했습니다.
