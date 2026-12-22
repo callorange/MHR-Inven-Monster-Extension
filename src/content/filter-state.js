@@ -8,6 +8,7 @@
  */
 (function (global) {
   const anomalyData = global.AnomalyData ?? require("./anomaly.data.js");
+  const monsters = global.MonsterRepository ?? require("./monsters.js");
 
   // search-parser 의존성 로드 또는 fallback
   let searchParserModule = null;
@@ -204,7 +205,7 @@
     }
 
     /**
-     * 단일 몬스터 데이터 또는 DOM 행 요소가 현재 필터 조건을 만족하는지 평가
+     * 인벤 행은 이름으로 괴이 정보를 조회한다. 직접 전달한 레벨과 소재도 지원한다.
      * @param {Object} rowData - { name, type, anomalyLevel, anomalyAfflicted } 또는 dataset을 가진 DOM 요소
      * @returns {boolean}
      */
@@ -216,38 +217,25 @@
         return false;
       }
 
-      // DOM dataset 또는 일반 객체 속성 추출
-      const name =
-        (rowData.name !== undefined
-          ? rowData.name
-          : rowData.dataset && rowData.dataset.name) || "";
-      const anomalyLevel =
-        rowData.anomalyLevel !== undefined
-          ? rowData.anomalyLevel
-          : rowData.dataset && rowData.dataset.anomalyLevel;
-      const anomalyAfflicted =
-        (rowData.anomalyAfflicted !== undefined
-          ? rowData.anomalyAfflicted
-          : rowData.dataset && rowData.dataset.anomalyAfflicted) || "";
+      const name = rowData.name ?? rowData.dataset?.name ?? "";
+      const monster = monsters.get(name);
+      const level = rowData.anomalyLevel ?? rowData.dataset?.anomalyLevel ?? monster.level;
+      if (this.exLevel && String(level) !== this.exLevel) {
+        return false;
+      }
 
-      // 1. 괴이 레벨 매칭
-      const matchLevel =
-        !this.exLevel || String(anomalyLevel) === this.exLevel;
+      if (this.exMaterial) {
+        const supplied = rowData.anomalyAfflicted ?? rowData.dataset?.anomalyAfflicted;
+        const matches = supplied == null
+          ? monster.materials.some(({ name }) => name === this.exMaterial)
+          : supplied.split("/").some((name) => name.trim() === this.exMaterial);
+        if (!matches) {
+          return false;
+        }
+      }
 
-      // 2. 괴이 소재 매칭
-      const matchMaterial =
-        !this.exMaterial ||
-        (anomalyAfflicted
-          ? anomalyAfflicted
-              .split("/")
-              .map((s) => s.trim())
-              .filter(Boolean)
-              .includes(this.exMaterial)
-          : false);
-
-      // 3. 검색어 및 수식어 매칭
-      const matchKeyword =
-        this.parsedKeywords.length === 0 ||
+      // 검색어 및 수식어 매칭
+      return this.parsedKeywords.length === 0 ||
         this.parsedKeywords.some((pk) => {
           // 이름 매칭 (pk.name이 빈 문자열이면 이름 검사는 통과)
           if (pk.name && !name.includes(pk.name)) {
@@ -281,8 +269,6 @@
 
           return true;
         });
-
-      return Boolean(matchLevel && matchMaterial && matchKeyword);
     }
 
     /**

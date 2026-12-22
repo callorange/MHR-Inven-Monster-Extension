@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FilterManager, createFilterManager } from '../src/content/filter-state.js';
 import { monstersData } from '../src/content/monsters.data.js';
+import repository from '../src/content/monsters.js';
 import { common } from '../src/content/common.js';
 
 test('common object should provide null safety when DOM is absent', () => {
@@ -308,25 +309,17 @@ test('FilterManager evaluates real monstersData correctly', () => {
 
   // EX 9 monsters in real data
   fm.setExLevel('9');
-  const ex9Monsters = monstersData.filter(m => fm.evaluateRow({
-    name: m.name,
-    anomalyLevel: m.anomaly.level,
-    anomalyAfflicted: m.anomaly.afflicted,
-  }));
+  const ex9Monsters = monstersData.filter(m => fm.evaluateRow({ dataset: { name: m.name } }));
 
   assert.ok(ex9Monsters.length > 0, 'Should find EX9 monsters in dataset');
   for (const m of ex9Monsters) {
-    assert.strictEqual(m.anomaly.level, 9);
+    assert.strictEqual(repository.get(m.name).level, 9);
   }
 
   // Apex monsters (#)
   fm.resetAll();
   fm.setKeyword('#');
-  const apexMonsters = monstersData.filter(m => fm.evaluateRow({
-    name: m.name,
-    anomalyLevel: m.anomaly.level,
-    anomalyAfflicted: m.anomaly.afflicted,
-  }));
+  const apexMonsters = monstersData.filter(m => fm.evaluateRow({ dataset: { name: m.name } }));
 
   assert.ok(apexMonsters.length > 0, 'Should find Apex monsters in dataset');
   for (const m of apexMonsters) {
@@ -359,9 +352,7 @@ test('FilterManager combines type with name, level and material and skips the em
 
 test('FilterManager combines documented anomaly filters and resets reverse lookups to a single condition', () => {
   const fm = new FilterManager();
-  const rows = monstersData.map(({ name, anomaly }) => ({
-    name, anomalyLevel: anomaly.level, anomalyAfflicted: anomaly.afflicted, style: {},
-  }));
+  const rows = monstersData.map(({ name }) => ({ dataset: { name }, style: {} }));
   const previousBody = common.table.body;
   common.table.body = { querySelectorAll: () => rows };
 
@@ -400,9 +391,7 @@ test('FilterManager combines documented anomaly filters and resets reverse looku
 
 test('Switching from EX8 blood to EX9 clears blood before notifying the UI', () => {
   const fm = new FilterManager();
-  const rows = monstersData.map(({ name, anomaly }) => ({
-    name, anomalyLevel: anomaly.level, anomalyAfflicted: anomaly.afflicted, style: {},
-  }));
+  const rows = monstersData.map(({ name }) => ({ dataset: { name }, style: {} }));
   const updates = [];
   fm.subscribe(state => updates.push(state));
   assert.equal(fm.setExLevel(8).setExMaterial('흉피').apply(rows), 1);
@@ -411,7 +400,7 @@ test('Switching from EX8 blood to EX9 clears blood before notifying the UI', () 
   assert.equal(updates[1].exLevel, '9');
   assert.equal(updates[1].exMaterial, null);
   assert.equal(updates[1].visibleCount, 2);
-  assert.deepEqual(rows.filter(row => row.style.display !== 'none').map(row => row.anomalyLevel), [9, 9]);
+  assert.deepEqual(rows.filter(row => row.style.display !== 'none').map(row => repository.get(row.dataset.name).level), [9, 9]);
 });
 
 test('Only incompatible EX and material filters are replaced, even when no rows match', () => {
@@ -435,15 +424,15 @@ test('Every matrix button selects its material and only a pressed button toggles
   const fm = new FilterManager();
   const pairs = new Map();
   for (const monster of monstersData) {
-    const { level: exLevel, afflicted } = monster.anomaly;
-    if (!afflicted) {
+    const { level: exLevel, materials } = repository.get(monster.name);
+    if (!materials.length) {
       continue;
     }
     const level = String(exLevel);
     if (!pairs.has(level)) {
       pairs.set(level, new Set());
     }
-    for (const name of afflicted.split('/')) {
+    for (const { name } of materials) {
       pairs.get(level).add(name);
     }
   }

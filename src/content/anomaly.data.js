@@ -16,7 +16,9 @@
   }
 
   function row(exLevel, cells) {
-    return { exLevel, cells };
+    const materials = cells.flatMap((cell) => cell.materials);
+    // 흉피처럼 서로 다른 등급에서 나오는 소재는 등급별 획득 구간을 구분한다.
+    return { id: `EX${exLevel}_${materials[0].name}`, exLevel, cells, materials };
   }
 
   const rows = [
@@ -50,22 +52,27 @@
     row(9, [cell(12), cell(7, material("(용혈)", 4)), cell(4, material("(정용혈)", 5)), cell(6, material("(농용혈)", 6))]),
   ];
 
+  const groups = new Map(rows.map((row) => [row.id, row]));
+
+  /** 몬스터의 소재 그룹 ID에 해당하는 행을 반환한다. 미등록 ID는 undefined다. */
+  function getGroup(id) {
+    return groups.get(id);
+  }
+
   function getMaterial(exLevel, name) {
-    for (const { exLevel: level, cells } of rows) {
+    for (const { exLevel: level, materials } of rows) {
       if (String(level) !== String(exLevel)) {
         continue;
       }
-      for (const { materials } of cells) {
-        const match = materials.find((entry) => entry.name === name);
-        if (match) {
-          return match;
-        }
+      const match = materials.find((entry) => entry.name === name);
+      if (match) {
+        return match;
       }
     }
     return undefined;
   }
 
-  const anomalyData = { headers, rows, getMaterial };
+  const anomalyData = { headers, rows, getGroup, getMaterial };
   globalThis.AnomalyData = anomalyData;
   if (typeof module !== "undefined" && module.exports) {
     module.exports = anomalyData;

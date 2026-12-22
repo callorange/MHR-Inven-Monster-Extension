@@ -81,27 +81,7 @@
   }
 
   // 4. 몬스터 테이블 tbody 확장
-  /**
-   * 속통룡주 관련 정보에 따라 이모지 리턴
-   * @param {Number|String} value 
-   * @return {String}
-   */
-  function starEmoji2(value) {
-    let result = "";
-    switch (String(value).trim()) {
-      case "1":
-        result = "⚠️";
-        break;
-      case "2":
-        result = "⭐";
-        break;
-      case "3":
-        result = "🌠";
-        break;
-    }
-    return result;
-  }
-
+  const elementIcons = { 1: "⚠️", 2: "⭐", 3: "🌠" };
   const rows = common.table.body.querySelectorAll("tr");
 
   const tooltip = document.createElement("div");
@@ -173,124 +153,109 @@
     common.table.head.scrollIntoView({ block: "start" });
   }
 
-  for (const element of rows) {
-    let el_data = element.dataset || {};
-    let el_name = element.querySelector("td.name");
+  function renderExBadge(row, { level }) {
+    if (level <= 0) {
+      return;
+    }
+    const icon = row.querySelector("td.icon") || row.querySelector("td:first-child");
+    if (!icon) {
+      return;
+    }
+    let badgeClass = "badge-ex1-4";
+    if (level === 5 || level === 6) {
+      badgeClass = "badge-ex5-6";
+    } else if (level === 7 || level === 8) {
+      badgeClass = "badge-ex7-8";
+    } else if (level >= 9) {
+      badgeClass = "badge-ex9";
+    }
 
-    // --- A. 괴이화 레벨: 몬스터 사진 좌상단 플로팅 뱃지 부착 ---
-    let ex_level = Number(el_data.anomalyLevel);
-    if (ex_level > 0) {
-      let el_icon = element.querySelector("td.icon") || element.querySelector("td:first-child");
-      if (el_icon) {
-        let badgeClass = "badge-ex1-4";
-        if (ex_level === 5 || ex_level === 6) {
-          badgeClass = "badge-ex5-6";
-        } else if (ex_level === 7 || ex_level === 8) {
-          badgeClass = "badge-ex7-8";
-        } else if (ex_level >= 9) {
-          badgeClass = "badge-ex9";
-        }
+    const floatingBadge = document.createElement("button");
+    floatingBadge.type = "button";
+    floatingBadge.setAttribute("aria-label", `EX${level} 몬스터만 보기`);
+    floatingBadge.addEventListener("click", () => {
+      window.FilterManager.showOnlyLevel(level);
+      focusResults();
+    });
+    floatingBadge.className = `anomaly-floating-badge ${badgeClass}`;
+    floatingBadge.innerText = `Ex ${level}`;
 
-        let floatingBadge = document.createElement("button");
-        floatingBadge.type = "button";
-        floatingBadge.setAttribute("aria-label", `EX${ex_level} 몬스터만 보기`);
-        floatingBadge.addEventListener("click", () => {
-          window.FilterManager.showOnlyLevel(ex_level);
-          focusResults();
-        });
-        floatingBadge.className = `anomaly-floating-badge ${badgeClass}`;
-        floatingBadge.innerText = `Ex ${ex_level}`;
+    icon.classList.add("anomaly-icon-wrapper");
+    icon.appendChild(floatingBadge);
+  }
 
-        el_icon.classList.add("anomaly-icon-wrapper");
-        el_icon.appendChild(floatingBadge);
+  function renderMaterials(row, { materials }) {
+    const nameCell = row.querySelector("td.name");
+    if (!materials.length || !nameCell) {
+      return;
+    }
+    const flowDiv = document.createElement("div");
+    flowDiv.className = "anomaly-material-flow";
+    materials.forEach((material, idx) => {
+      if (idx) {
+        const arrow = document.createElement("span");
+        arrow.className = "flow-arrow";
+        arrow.textContent = "➔";
+        flowDiv.appendChild(arrow);
       }
-    }
-
-    // --- B. 몬스터 이름 하단: 단계별 괴이 소재 화살표 흐름 ---
-    if (el_data.anomalyAfflicted && el_name) {
-      let items = el_data.anomalyAfflicted.split("/").map(s => s.trim()).filter(Boolean);
-      let flowDiv = document.createElement("div");
-      flowDiv.className = "anomaly-material-flow";
-      items.forEach((val, idx) => {
-        if (idx) {
-          const arrow = document.createElement("span");
-          arrow.className = "flow-arrow";
-          arrow.textContent = "➔";
-          flowDiv.appendChild(arrow);
-        }
-        const button = document.createElement("button");
-        button.type = "button";
-        const material = window.AnomalyData.getMaterial(ex_level, val);
-        button.textContent = val;
-        button.className = "material-link";
-        if (material) {
-          button.classList.add(`color${material.color}`);
-          button.setAttribute("aria-label", `${material.name} 소재를 주는 몬스터 보기`);
-        }
-        button.addEventListener("click", () => {
-          window.FilterManager.showOnlyMaterial(val);
-          focusResults();
-        });
-        flowDiv.appendChild(button);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = material.name;
+      button.className = `material-link color${material.color}`;
+      button.setAttribute("aria-label", `${material.name} 소재를 주는 몬스터 보기`);
+      button.addEventListener("click", () => {
+        window.FilterManager.showOnlyMaterial(material.name);
+        focusResults();
       });
-      el_name.appendChild(flowDiv);
-    }
+      flowDiv.appendChild(button);
+    });
+    nameCell.appendChild(flowDiv);
+  }
 
-    // --- C. 몬스터 주요 팁 코멘트 추가 ---
-    if (el_data.comment && el_name) {
-      let formattedComment = el_data.comment
+  function renderComment(row, { comment }) {
+    const nameCell = row.querySelector("td.name");
+    if (comment && nameCell) {
+      const formattedComment = comment
         .replaceAll("->", " ➔ ")
         .replaceAll("&gt;", " ➔ ");
-      
-      let tipContainer = document.createElement("div");
+
+      const tipContainer = document.createElement("div");
       tipContainer.className = "monster-tip-container";
       tipContainer.innerHTML = `
         <span class="monster-tip-badge">
           <span>💡</span><span>${formattedComment}</span>
         </span>
       `;
-      el_name.appendChild(tipContainer);
+      nameCell.appendChild(tipContainer);
     }
+  }
 
-    // --- D. 인벤 기존 '유효속성' 컬럼(5번째 td)에 속통/약특 이모지 우측 정렬 병합 ---
-    let allTds = element.querySelectorAll("td");
-    let el_attr_td = allTds[4]; // 인벤 유효속성 컬럼 (0:아이콘, 1:이름, 2:종별, 3:약점, 4:유효속성)
-    if (el_attr_td && el_data.element) {
-      let elements = el_data.element.split(",").map(e => e.trim());
-      let elembanes = el_data.elembane ? el_data.elembane.split(",").map(e => e.trim()) : [];
-
-      let attrEmojiMap = {};
-      elements.forEach((elem, idx) => {
-        let emoji = starEmoji2(elembanes[idx] || "");
-        if (emoji) {
-          attrEmojiMap[elem] = emoji;
-        }
-      });
-
-      // 인벤 유효속성 td의 각 라인을 <br>로 분리하여 Flex row로 재구성
-      let rawLines = el_attr_td.innerHTML.split(/<br\s*\/?>/i).filter(l => l.trim().length > 0);
-      if (rawLines.length > 0) {
-        let formattedLines = rawLines.map(line => {
-          let matchedAttr = ['화', '수', '뇌', '빙', '용'].find(a => line.includes(`${a}:`));
-          let emoji = matchedAttr && attrEmojiMap[matchedAttr] ? attrEmojiMap[matchedAttr] : "";
-          
-          return `
+  function renderElements(row, { elements }) {
+    // 인벤 목록의 다섯 번째 칸이 유효속성이다.
+    const cell = row.querySelectorAll("td")[4];
+    if (!cell || !Object.keys(elements).length) {
+      return;
+    }
+    const rawLines = cell.innerHTML.split(/<br\s*\/?>/i).filter(line => line.trim().length > 0);
+    if (rawLines.length > 0) {
+      const formattedLines = rawLines.map(line => {
+        const matchedAttr = ["화", "수", "뇌", "빙", "용"].find(attr => line.includes(`${attr}:`));
+        const emoji = elementIcons[elements[matchedAttr]] || "";
+        return `
             <div class="attr-row">
               <span class="attr-label">${line.trim()}</span>
               <span class="attr-emoji">${emoji}</span>
             </div>
           `;
-        });
-        el_attr_td.innerHTML = `<div class="attr-column">${formattedLines.join('')}</div>`;
-      }
+      });
+      cell.innerHTML = `<div class="attr-column">${formattedLines.join("")}</div>`;
     }
+  }
 
-    // --- E. 해당 몬스터에 유효한 물리 특효주만 표시 ---
+  function renderDecorations(row, { anti }) {
     const cell = document.createElement("td");
     cell.className = "anti-cell";
-    const applicable = el_data.antiSmall === "true"
-      ? []
-      : decorations.filter(({ key }) => el_data[key] === "true");
+    const applicable = decorations.filter(({ name }) => anti.includes(name.slice(0, 2)));
     if (applicable.length) {
       const column = document.createElement("div");
       column.className = "anti-column";
@@ -299,6 +264,15 @@
     } else {
       cell.innerHTML = '<span class="anti-none">—</span>';
     }
-    element.append(cell);
+    row.append(cell);
+  }
+
+  for (const row of rows) {
+    const monster = window.MonsterRepository.get(row.dataset.name);
+    renderExBadge(row, monster);
+    renderMaterials(row, monster);
+    renderComment(row, monster);
+    renderElements(row, monster);
+    renderDecorations(row, monster);
   }
 })();

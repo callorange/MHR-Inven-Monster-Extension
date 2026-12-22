@@ -3,25 +3,30 @@ import assert from 'node:assert/strict';
 import anomalyData from '../src/content/anomaly.data.js';
 import { monstersData } from '../src/content/monsters.data.js';
 
-const { headers, rows, getMaterial } = anomalyData;
+const { headers, rows, getGroup, getMaterial } = anomalyData;
 
 test('Anomaly materials match the monster dataset by EX level and drop order', () => {
-  const matrixGroups = new Set(rows.map(({ exLevel, cells }) =>
-    `${exLevel}:${cells.flatMap(({ materials }) => materials.map(({ name }) => name)).join('/')}`
-  ));
-  const monsterGroups = new Set(monstersData.filter(({ anomaly }) => anomaly.afflicted).map(({ anomaly }) =>
-    `${anomaly.level}:${anomaly.afflicted}`
-  ));
+  const matrixGroups = new Set(rows.map(({ id }) => id));
+  const monsterGroups = new Set(monstersData.map(({ anomaly }) => anomaly).filter(Boolean));
+  assert.equal(rows.length, 19);
   assert.equal(matrixGroups.size, rows.length);
   assert.deepEqual(matrixGroups, monsterGroups);
-  for (const { exLevel, cells } of rows) {
-    for (const { materials } of cells) {
-      for (const entry of materials) {
-        assert.equal(getMaterial(exLevel, entry.name), entry);
-        assert.equal(getMaterial(String(exLevel), entry.name), entry);
-      }
+
+  for (const row of rows) {
+    const { id, exLevel, cells, materials } = row;
+    assert.equal(getGroup(id), row);
+    const entries = cells.flatMap((cell) => cell.materials);
+    assert.equal(id, `EX${exLevel}_${entries[0].name}`);
+    assert.equal(materials.length, entries.length);
+    for (const [index, entry] of entries.entries()) {
+      assert.equal(materials[index], entry);
+      assert.equal(getMaterial(exLevel, entry.name), entry);
+      assert.equal(getMaterial(String(exLevel), entry.name), entry);
     }
   }
+  assert.equal(getGroup('EX6_흉피'), undefined);
+  assert.equal(getGroup('EX7_흉피').materials[0].minLevel, 91);
+  assert.equal(getGroup('EX8_흉피').materials[0].minLevel, 111);
   assert.equal(getMaterial(6, '흉피'), undefined);
   assert.equal(globalThis.AnomalyData, anomalyData);
 });

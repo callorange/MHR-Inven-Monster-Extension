@@ -79,7 +79,7 @@ mhr-inven-monster-extension/
 │       ├── search-parser.js       # 검색어 문법 파서 (!, @, #, / 지원)
 │       ├── monsters.data.js       # 몬스터 정적 메타데이터 (순수 데이터셋)
 │       ├── anomaly.data.js        # 괴이 매트릭스와 소재 메타데이터
-│       ├── monsters.js            # 몬스터 데이터 DOM 매핑 및 dataset 주입
+│       ├── monsters.js            # 이름으로 몬스터 정보와 소재 그룹 조회
 │       ├── filter-state.js        # 통합 필터 상태 관리자 (FilterManager)
 │       ├── ui.css                 # 확장 프로그램 전용 UI 스타일시트
 │       ├── ui-form.js             # 괴이탐구 검색 매트릭스 UI & 상태바 (아코디언 토글)
@@ -119,6 +119,25 @@ mhr-inven-monster-extension/
 ## 개발 및 검증
 
 개발과 테스트의 기준 환경은 **Node.js 24.x**입니다. 저장소 루트에서 패키지 설치나 빌드 없이 실행합니다. 구현 제약과 작업별 검증 기준은 [AGENTS.md의 Project Rules](./AGENTS.md#project-rules)를 참고하세요.
+
+### 몬스터 데이터 수정
+
+[monsters.data.js](./src/content/monsters.data.js)에서 인벤 행의 `data-name`과 정확히 일치하는 이름으로 등록합니다.
+
+```js
+{
+  name: "자화룡리오레이아",
+  anomaly: "EX3_비늘",
+  anti: ["파공", "파룡"],
+  elements: { 용: 3 },
+}
+```
+
+- `anomaly`는 [anomaly.data.js](./src/content/anomaly.data.js)에서 EX 등급과 첫 소재 이름으로 만든 그룹 ID입니다. 괴이 소재가 없으면 생략합니다. 같은 흉피도 `EX7_흉피`와 `EX8_흉피`는 획득 레벨이 다릅니다. 첫 소재 이름을 바꾸면 해당 그룹을 참조하는 몬스터도 함께 수정합니다.
+- `anti`에는 적용되는 파공·파룡·파류·파수만 적습니다. 해당 사항이 없으면 빈 배열을 씁니다.
+- `elements`에는 속성별로 비추천은 1, 약점특효-속성은 2, 속통룡주는 3으로 적습니다. 공략 메모가 있을 때만 `comment`를 추가합니다.
+
+`MonsterRepository.get(name)`이 필터와 목록에 같은 소재 정보를 제공합니다. 소형 등 미등록 몬스터는 원본 이름과 종별로 검색할 수 있습니다.
 
 ### 자동 테스트
 

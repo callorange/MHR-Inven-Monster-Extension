@@ -1,66 +1,37 @@
-/**
- * 몬스터 DOM 데이터셋 바인딩 (Monster DOM Dataset Binding)
- */
+/** 인벤의 data-name을 기준으로 공략 정보와 괴이 소재를 함께 조회한다. */
 (function (global) {
-  // monsters.data.js에서 로드된 전역 데이터 또는 fallback
-  const monstersData =
-    (typeof window !== "undefined" && window.__MHR_MONSTERS_DATA__) ||
-    (typeof globalThis !== "undefined" && globalThis.__MHR_MONSTERS_DATA__) ||
-    [];
+  const monsters = global.__MHR_MONSTERS_DATA__ ?? require("./monsters.data.js").monstersData;
+  const anomalyData = global.AnomalyData ?? require("./anomaly.data.js");
+  const byName = new Map();
+  const defaultMonster = {
+    name: "",
+    level: 0,
+    materials: [],
+    anti: [],
+    elements: {},
+    comment: "",
+  };
 
-  const defaultMonster =
-    (typeof window !== "undefined" && window.__MHR_DEFAULT_MONSTER__) ||
-    (typeof globalThis !== "undefined" && globalThis.__MHR_DEFAULT_MONSTER__) ||
-    {
-      name: "",
-      anomaly: {
-        level: 0,
-        afflicted: "",
-      },
-      anti: {
-        aerial: false,
-        dragon: false,
-        aquatic: false,
-        franged: false,
-        small: true,
-      },
-      element: "",
-      elembane: [false],
-      comment: "",
-    };
-
-  const monstersMap = new Map();
-  monstersData.forEach(monster => monstersMap.set(monster.name, monster));
-
-  /**
-   * 몬스터 정보 세팅
-   */
-  const tableBody = typeof common !== "undefined" && common.table && common.table.body;
-  if (!tableBody) {
-    return;
+  for (const { name, anomaly, anti, elements, comment = "" } of monsters) {
+    const group = anomalyData.getGroup(anomaly);
+    byName.set(name, {
+      name,
+      level: group?.exLevel ?? 0,
+      materials: group?.materials ?? [],
+      anti,
+      elements,
+      comment,
+    });
   }
 
-  for (let element of tableBody.querySelectorAll("tr")) {
-    const monsterName = element.dataset.name;
-    const currentMonster = monstersMap.get(monsterName);
-
-    if (!currentMonster) {
-      if (monsterName) {
-        console.debug("[MHR Extension] Unknown monster:", monsterName);
-      }
-    }
-
-    const monsterInfo = currentMonster || defaultMonster;
-
-    element.dataset.anomalyLevel = monsterInfo.anomaly.level;
-    element.dataset.anomalyAfflicted = monsterInfo.anomaly.afflicted;
-    element.dataset.antiAerial = monsterInfo.anti.aerial;
-    element.dataset.antiDragon = monsterInfo.anti.dragon;
-    element.dataset.antiAquatic = monsterInfo.anti.aquatic;
-    element.dataset.antiFranged = monsterInfo.anti.franged;
-    element.dataset.antiSmall = monsterInfo.anti.small;
-    element.dataset.element = monsterInfo.element;
-    element.dataset.elembane = monsterInfo.elembane;
-    element.dataset.comment = monsterInfo.comment;
+  /** 소형 및 미등록 몬스터는 원본 행의 이름과 종별 검색만 지원한다. */
+  function get(name) {
+    return byName.get(name) ?? defaultMonster;
   }
-})(typeof globalThis !== "undefined" ? globalThis : this);
+
+  const repository = { get };
+  global.MonsterRepository = repository;
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = repository;
+  }
+})(globalThis);
