@@ -390,13 +390,21 @@
 }
 
 .guide-divider {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
   border-left: 1px solid #cbd5e1;
   padding-left: 12px;
 }
 
-.guide-highlight {
-  color: #334155;
-  font-weight: 700;
+.guide-divider > span {
+  white-space: nowrap;
+}
+
+.guide-divider .mhr-anti-tag {
+  cursor: help;
+  margin-right: 2px;
 }
 
 .guide-muted {
@@ -407,8 +415,7 @@
    8. 몬스터 썸네일 플로팅 뱃지
    ========================================================================== */
 .anomaly-icon-wrapper {
-  position: relative !important;
-  display: inline-block !important;
+  position: relative;
 }
 
 .anomaly-floating-badge {
@@ -423,7 +430,8 @@
   border-radius: 3px;
   line-height: 1.1;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
-  pointer-events: none;
+  border: 0;
+  cursor: pointer;
   letter-spacing: -0.2px;
 }
 
@@ -516,7 +524,7 @@
 }
 
 .anti-cell {
-  padding: 6px 8px !important;
+  padding: 5px 1px !important;
   vertical-align: middle !important;
   text-align: center !important;
   white-space: nowrap;
@@ -525,28 +533,51 @@
 .anti-column {
   display: flex;
   flex-direction: column;
-  max-width: 46px;
+  align-items: center;
+  gap: 4px;
   margin: 0 auto;
 }
 
-.anti-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+.mhr-anti-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
   font-size: 12px;
-  font-weight: 700;
-  color: #1e293b;
-  padding: 1px 0;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: -0.35px;
 }
 
-.anti-icon {
-  font-size: 12px;
+.mhr-anti-tag:focus-visible {
+  outline: 2px solid #0369a1;
+  outline-offset: 1px;
+}
+
+.mhr-anti-tag[data-decoration="antiAerial"] {
+  color: #18549a;
+  background: #e0edff;
+}
+
+.mhr-anti-tag[data-decoration="antiDragon"] {
+  color: #a52f34;
+  background: #ffe5e6;
+}
+
+.mhr-anti-tag[data-decoration="antiAquatic"] {
+  color: #08664a;
+  background: #d9f4ea;
+}
+
+.mhr-anti-tag[data-decoration="antiFranged"] {
+  color: #87520a;
+  background: #fff0c9;
 }
 
 .anti-none {
   font-size: 11px;
   color: #9ca3af;
 }
+
 
 /* 버튼 모양은 유지하고 셀의 여백까지 클릭 영역으로 쓴다. EX4의 두 소재는 반씩 나눈다. */
 #anomaly-search tbody button::after {
@@ -566,4 +597,45 @@
 #anomaly-search td.border0 {
   font-weight: 400;
   color: #475569;
+}
+
+.anomaly-material-flow .material-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.anomaly-material-flow .material-link:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.anomaly-material-flow button:focus-visible,
+.anomaly-floating-badge:focus-visible {
+  outline: 2px solid #0284c7;
+  outline-offset: 1px;
+}
+
+#mhr-decoration-tip {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  box-sizing: border-box;
+  max-width: calc(100vw - 12px);
+  padding: 8px 12px;
+  border-radius: 5px;
+  font-size: 12px;
+  line-height: 1.65;
+  text-align: center;
+  color: white;
+  background: #1e293b;
+  box-shadow: 0 2px 8px #0004;
+}
+
+#mhr-decoration-tip small {
+  display: block;
+  font-size: 11px;
+  color: #dbe5f2;
 }

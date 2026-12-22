@@ -4,7 +4,7 @@
  * 1. 몬스터 사진 좌상단에 Ex 레벨 플로팅 뱃지 부착 (.anomaly-floating-badge)
  * 2. 몬스터 이름 하단에 단계별 괴이 소재 화살표 흐름 및 팁 코멘트 렌더링 (.anomaly-material-flow, .monster-tip-badge)
  * 3. 인벤 기존 '유효속성' 컬럼에 속통룡주/약특 이모지(🌠, ⭐, ⚠️) 우측 정렬 (.attr-column, .attr-row)
- * 4. '특효' 컬럼에 순수 물리 특효주(공/룡/류/수) 유효 항목 렌더링 (.anti-cell, .anti-column, .anti-row)
+ * 4. '특효' 컬럼에 순수 물리 특효주(파공/파룡/파류/파수) 유효 항목 렌더링 (.anti-cell, .anti-column, .mhr-anti-tag)
  * 5. 테이블 상단 특효/속성 가이드 설명 바 주입 (#monster-table-guide)
  */
 
@@ -21,9 +21,23 @@
   }
 
   // 1. 몬스터 테이블 레이아웃 최적화
-  common.table.all.tableLayout = "auto";
   if (common.table.colgroup) {
     common.table.colgroup.innerHTML = `<col width="10%"><col width="*"><col width="6%"><col width="16%"><col width="12%"><col width="11%"><col width="8%"><col width="7%">`;
+  }
+
+  const decorations = [
+    { key: "antiAerial", name: "파공룡주", group: "비행", target: "비행 몬스터" },
+    { key: "antiDragon", name: "파룡룡주", group: "용족", target: "조룡종·비룡종·수룡종·해룡종·어룡종·아룡종" },
+    { key: "antiAquatic", name: "파류룡주", group: "수서", target: "수서계 몬스터" },
+    { key: "antiFranged", name: "파수룡주", group: "아수", target: "아수종 몬스터" },
+  ];
+
+  function createAntiTag({ key, name }) {
+    const tag = document.createElement("span");
+    tag.className = "mhr-anti-tag";
+    tag.dataset.decoration = key;
+    tag.textContent = name.slice(0, 2);
+    return tag;
   }
 
   // 2. 몬스터 테이블 상단 특효/속성 가이드 설명 바 주입
@@ -40,15 +54,20 @@
             <span class="guide-muted">⚠️ 비추천</span>
           </div>
           <div class="guide-divider">
-            <strong class="guide-section-title">[물리 특효]</strong> 
-            <span><strong class="guide-highlight">공:</strong> 파공(비행)</span> &nbsp;
-            <span><strong class="guide-highlight">룡:</strong> 파룡(용족)</span> &nbsp;
-            <span><strong class="guide-highlight">류:</strong> 파류(수서)</span> &nbsp;
-            <span><strong class="guide-highlight">수:</strong> 파수(아수)</span>
+            <strong class="guide-section-title">[물리 특효]</strong>
           </div>
         </div>
       </div>
     `;
+    const legend = guideBox.querySelector(".guide-divider");
+    for (const decoration of decorations) {
+      const entry = document.createElement("span");
+      const tag = createAntiTag(decoration);
+      tag.tabIndex = 0;
+      bindDecorationTooltip(tag, decoration);
+      entry.append(tag, `(${decoration.group})`);
+      legend.append(entry);
+    }
     common.table.all.insertAdjacentElement("beforebegin", guideBox);
   }
 
@@ -83,8 +102,78 @@
     return result;
   }
 
-  // tbody 내 몬스터 행 순회
-  for (let element of common.table.body.querySelectorAll("tr")) {
+  const rows = common.table.body.querySelectorAll("tr");
+
+  const tooltip = document.createElement("div");
+  tooltip.id = "mhr-decoration-tip";
+  tooltip.setAttribute("role", "tooltip");
+  tooltip.hidden = true;
+  document.body.appendChild(tooltip);
+
+  let activeTrigger = null;
+
+  function hideTooltip() {
+    activeTrigger?.removeAttribute("aria-describedby");
+    activeTrigger = null;
+    tooltip.hidden = true;
+  }
+
+  function bindDecorationTooltip(trigger, { name, target }) {
+    const description = document.createElement("small");
+    description.textContent = `적용 대상 · ${target}`;
+    const show = () => {
+      hideTooltip();
+      tooltip.replaceChildren(name, description);
+      activeTrigger = trigger;
+      tooltip.hidden = false;
+      trigger.setAttribute("aria-describedby", tooltip.id);
+      positionTooltip();
+    };
+    const hide = () => {
+      if (activeTrigger === trigger) {
+        hideTooltip();
+      }
+    };
+    trigger.addEventListener("mouseenter", show);
+    trigger.addEventListener("focus", show);
+    trigger.addEventListener("mouseleave", hide);
+    trigger.addEventListener("blur", hide);
+  }
+
+  function positionTooltip() {
+    if (!activeTrigger) {
+      return;
+    }
+    const rect = activeTrigger.getBoundingClientRect();
+    if (rect.bottom < 0 || rect.top > window.innerHeight) {
+      hideTooltip();
+      return;
+    }
+    const left = rect.left + (rect.width - tooltip.offsetWidth) / 2;
+    const below = rect.bottom + 6;
+    const top = below + tooltip.offsetHeight <= window.innerHeight - 6
+      ? below
+      : rect.top - tooltip.offsetHeight - 6;
+    tooltip.style.left = `${Math.max(6, Math.min(left, window.innerWidth - tooltip.offsetWidth - 6))}px`;
+    tooltip.style.top = `${Math.max(6, top)}px`;
+  }
+
+  window.addEventListener("scroll", positionTooltip, { passive: true });
+  window.addEventListener("resize", positionTooltip);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      hideTooltip();
+    }
+  });
+  window.FilterManager.subscribe(hideTooltip);
+
+  function focusResults() {
+    common.table.head.tabIndex = -1;
+    common.table.head.focus({ preventScroll: true });
+    common.table.head.scrollIntoView({ block: "start" });
+  }
+
+  for (const element of rows) {
     let el_data = element.dataset || {};
     let el_name = element.querySelector("td.name");
 
@@ -102,29 +191,48 @@
           badgeClass = "badge-ex9";
         }
 
-        let floatingBadge = document.createElement("span");
+        let floatingBadge = document.createElement("button");
+        floatingBadge.type = "button";
+        floatingBadge.setAttribute("aria-label", `EX${ex_level} 몬스터만 보기`);
+        floatingBadge.addEventListener("click", () => {
+          window.FilterManager.showOnlyLevel(ex_level);
+          focusResults();
+        });
         floatingBadge.className = `anomaly-floating-badge ${badgeClass}`;
         floatingBadge.innerText = `Ex ${ex_level}`;
 
-        let iconLink = el_icon.querySelector("a") || el_icon;
-        iconLink.classList.add("anomaly-icon-wrapper");
-        iconLink.appendChild(floatingBadge);
+        el_icon.classList.add("anomaly-icon-wrapper");
+        el_icon.appendChild(floatingBadge);
       }
     }
 
     // --- B. 몬스터 이름 하단: 단계별 괴이 소재 화살표 흐름 ---
     if (el_data.anomalyAfflicted && el_name) {
-      let i = ex_level < 5 ? 0 : 3;
       let items = el_data.anomalyAfflicted.split("/").map(s => s.trim()).filter(Boolean);
-      let itemSpans = items.map((val, idx) => {
-        let colorNum = Math.min(6, (idx + i) + 1);
-        return `<span class="color${colorNum}">${val}</span>`;
-      });
-      let itemsHtml = itemSpans.join(`<span class="flow-arrow">➔</span>`);
-      
       let flowDiv = document.createElement("div");
       flowDiv.className = "anomaly-material-flow";
-      flowDiv.innerHTML = itemsHtml;
+      items.forEach((val, idx) => {
+        if (idx) {
+          const arrow = document.createElement("span");
+          arrow.className = "flow-arrow";
+          arrow.textContent = "➔";
+          flowDiv.appendChild(arrow);
+        }
+        const button = document.createElement("button");
+        button.type = "button";
+        const material = window.AnomalyData.getMaterial(ex_level, val);
+        button.textContent = val;
+        button.className = "material-link";
+        if (material) {
+          button.classList.add(`color${material.color}`);
+          button.setAttribute("aria-label", `${material.name} 소재를 주는 몬스터 보기`);
+        }
+        button.addEventListener("click", () => {
+          window.FilterManager.showOnlyMaterial(val);
+          focusResults();
+        });
+        flowDiv.appendChild(button);
+      });
       el_name.appendChild(flowDiv);
     }
 
@@ -177,32 +285,20 @@
       }
     }
 
-    // --- E. '특효' 신규 컬럼: 순수 물리 특효주(공/룡/류/수)만 심플 렌더링 ---
-    let new_anti_td = document.createElement("td");
-    new_anti_td.className = "anti-cell";
-
-    if (JSON.parse(el_data.antiSmall || "false")) {
-      new_anti_td.innerHTML = `<span class="anti-none">-</span>`;
+    // --- E. 해당 몬스터에 유효한 물리 특효주만 표시 ---
+    const cell = document.createElement("td");
+    cell.className = "anti-cell";
+    const applicable = el_data.antiSmall === "true"
+      ? []
+      : decorations.filter(({ key }) => el_data[key] === "true");
+    if (applicable.length) {
+      const column = document.createElement("div");
+      column.className = "anti-column";
+      column.append(...applicable.map(createAntiTag));
+      cell.append(column);
     } else {
-      let activeAntiItems = [];
-      if (el_data.antiAerial === "true") activeAntiItems.push({ label: "공", name: "파공룡주" });
-      if (el_data.antiDragon === "true") activeAntiItems.push({ label: "룡", name: "파룡룡주" });
-      if (el_data.antiAquatic === "true") activeAntiItems.push({ label: "류", name: "파류룡주" });
-      if (el_data.antiFranged === "true") activeAntiItems.push({ label: "수", name: "파수룡주" });
-
-      if (activeAntiItems.length > 0) {
-        let antiLines = activeAntiItems.map(item => `
-          <div class="anti-row" title="${item.name}">
-            <span class="anti-label">${item.label}:</span>
-            <span class="anti-icon">⭐</span>
-          </div>
-        `).join('');
-        new_anti_td.innerHTML = `<div class="anti-column">${antiLines}</div>`;
-      } else {
-        new_anti_td.innerHTML = `<span class="anti-none" title="물리 특효주 미적용">-</span>`;
-      }
+      cell.innerHTML = '<span class="anti-none">—</span>';
     }
-
-    element.append(new_anti_td);
+    element.append(cell);
   }
 })();
