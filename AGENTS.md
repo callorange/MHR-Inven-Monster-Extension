@@ -214,3 +214,24 @@ AI 에이전트의 규칙·프롬프트·작업 계약·실행 하네스를 설�
 
 이 섹션의 규칙은 이 프로젝트에만 적용합니다.
 같은 적용 범위에서 위 Template Managed Content의 일반 규칙과 충돌하거나 프로젝트 전용 재정의가 필요한 경우 이 섹션의 규칙을 우선합니다.
+
+## 목적과 적용 기준
+
+인벤의 몬스터헌터 라이즈·선브레이크 몬스터 페이지에 검색, 괴이 탐구 필터와 공략 정보를 추가하는 Chrome Manifest V3 확장 프로그램입니다.
+
+- 현재 프로젝트 규칙은 이 섹션에서 관리합니다. 공용 기술 규칙은 작업에 따라 [JavaScript](rules/styles/javascript.md)와 [HTML/CSS](rules/styles/html-css.md)를 참조합니다.
+- [설계 명세](docs/superpowers/specs/2026-09-02-monster-extension-enhancements-design.md)와 [구현 계획](docs/superpowers/plans/2026-09-02-monster-extension-enhancements.md)은 당시 결정의 배경과 작업 순서를 확인할 때 사용합니다. 과거 계획의 체크리스트를 새 작업에 일괄 적용하지 않습니다.
+- Spec Kit(`.agent/`, `.specify/`)은 선택 도구입니다. 사용할 때도 이 섹션을 기준으로 헌법 확인을 수행합니다. 도구가 공용 관리 블록이나 관리 파일을 덮어쓰지 않도록 합니다.
+
+## 구현 제약
+
+- [manifest.json](manifest.json)이 실행 구성의 원본입니다. 런타임 라이브러리나 번들러 없이 순수 JavaScript와 CSS를 로드합니다. Content Script는 선언 순서대로 전역 식별자를 공유하므로 브라우저 진입 코드에 정적 `import`나 `export`를 사용하지 않습니다. 로딩 순서 변경 시 의존 관계와 Manifest 테스트를 함께 확인합니다.
+- 탭 URL 확인에 쓰는 `tabs` 권한만 유지하며 스크립트 주입은 인벤 몬스터 경로로 한정합니다. 권한이나 주입 범위 확대는 필요성과 사용자 영향을 먼저 검토하고 승인된 범위를 테스트에 반영합니다.
+- 인벤 DOM 탐색은 `common.js`의 공통 참조를 활용합니다. 대상 요소가 없을 때 원본 페이지 동작을 방해하지 않도록 처리합니다. UI 변경 시 키보드 조작과 선택·펼침 상태 표시를 유지합니다.
+- 검색 문법은 `search-parser.js`, 이름·레벨·소재 조건의 결합과 결과 행 표시는 [FilterManager](src/content/filter-state.js)가 담당합니다. UI에서 별도의 필터 상태나 행 표시 규칙을 만들지 않습니다.
+- [몬스터 데이터](src/content/monsters.data.js)는 인벤 표기와 일치하는 고유 이름과 0~9 범위의 괴이 레벨을 유지합니다. [괴이 탐구 메모](docs/괴이탐구.txt)는 대조용 참고 자료입니다.
+
+## 검증과 릴리스
+
+- [README의 개발 및 검증 절차](README.md#개발-및-검증)에 따라 관련 테스트부터 실행합니다. 공통 동작이나 여러 모듈 변경 시 `node --test tests/*.test.js`로 전체를 검사합니다. 브라우저 동작 변경 시 해당 수동 점검 결과 또는 확인하지 못한 범위를 보고합니다.
+- 확장 프로그램 버전은 `manifest.json`, 변경 이력은 [CHANGELOG.md](CHANGELOG.md)에서 관리합니다. 릴리스 전 변경은 `[Unreleased]`에 모으고 릴리스할 때 SemVer에 따라 버전과 최신 릴리스 항목을 함께 갱신합니다. 사용법이나 개발 절차가 바뀌면 README도 갱신합니다.

@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Changed
+* 프로젝트 전용 규칙과 Spec Kit의 참조 관계를 정리하고 Node.js 24 개발 환경과 Chrome 수동 점검 절차를 명시했습니다.
+* Manifest 검사에서 권한과 스크립트 주입 범위, 최신 릴리스 버전의 일치 여부를 확인합니다.
+
+---
+
 ## [1.2.0] - 2026-09-02
 
 ### Added

@@ -12,21 +12,33 @@ test("manifest.json exists and is valid JSON", () => {
   assert.doesNotThrow(() => JSON.parse(raw), "manifest.json should be valid JSON");
 });
 
-test("manifest.json conforms to Manifest V3 specification and version 1.2.0", () => {
+test("manifest.json conforms to Manifest V3 specification", () => {
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
 
   assert.equal(manifest.manifest_version, 3, "manifest_version must be 3");
-  assert.equal(manifest.version, "1.2.0", "version must be 1.2.0");
   assert.ok(typeof manifest.name === "string" && manifest.name.length > 0, "name must be a non-empty string");
   assert.ok(typeof manifest.description === "string" && manifest.description.length > 0, "description must be a non-empty string");
+});
+
+test("manifest version matches the latest release in CHANGELOG.md", () => {
+  const { version } = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
+  const changelog = fs.readFileSync(path.join(rootDir, "CHANGELOG.md"), "utf-8");
+  const release = changelog.match(/^## \[(?!Unreleased\])([^\]]+)\]/m);
+
+  assert.ok(release, "CHANGELOG.md must include a released version");
+  assert.match(version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
+  assert.equal(version, release[1]);
 });
 
 test("manifest.json permissions follow least privilege principle", () => {
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
 
-  assert.ok(Array.isArray(manifest.permissions), "permissions must be an array");
-  assert.ok(!manifest.permissions.includes("storage"), "unused 'storage' permission should be removed");
-  assert.deepEqual(manifest.permissions, ["tabs"], "permissions should strictly be ['tabs']");
+  assert.deepEqual(manifest.permissions, ["tabs"]);
+  for (const key of ["host_permissions", "optional_permissions", "optional_host_permissions"]) {
+    if (Object.hasOwn(manifest, key)) {
+      assert.deepEqual(manifest[key], [], `${key} must not grant additional access`);
+    }
+  }
 });
 
 test("background service worker exists and is valid on disk", () => {
@@ -78,16 +90,16 @@ test("content_scripts matches, css, and js dependencies exist and are ordered co
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
 
   assert.ok(Array.isArray(manifest.content_scripts), "content_scripts must be an array");
-  assert.ok(manifest.content_scripts.length > 0, "content_scripts must have at least one entry");
+  assert.equal(manifest.content_scripts.length, 1);
 
-  const cs = manifest.content_scripts[0];
+  const [cs] = manifest.content_scripts;
+  assert.deepEqual(cs.matches, ["https://mhf.inven.co.kr/dataninfo/mhr/monster/*"]);
 
-  // Matches pattern
-  assert.ok(Array.isArray(cs.matches), "content_scripts.matches must be an array");
-  assert.ok(
-    cs.matches.some((m) => m.includes("https://mhf.inven.co.kr/dataninfo/mhr/monster/*")),
-    "matches should match monster URL pattern with wildcard"
-  );
+  for (const key of ["all_frames", "match_about_blank", "match_origin_as_fallback"]) {
+    if (Object.hasOwn(cs, key)) {
+      assert.equal(cs[key], false, `${key} must not extend script injection`);
+    }
+  }
 
   // CSS files
   assert.ok(Array.isArray(cs.css), "content_scripts.css must be an array");
