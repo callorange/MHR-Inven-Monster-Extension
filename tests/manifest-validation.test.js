@@ -115,6 +115,7 @@ test("content_scripts matches, css, and js dependencies exist and are ordered co
     "src/content/common.js",
     "src/content/search-parser.js",
     "src/content/monsters.data.js",
+    "src/content/anomaly.data.js",
     "src/content/monsters.js",
     "src/content/filter-state.js",
     "src/content/ui-form.js",

@@ -1,12 +1,14 @@
 /**
  * 통합 필터 상태 관리자 (Unified Filter State Manager)
  * 
- * 괴이 레벨(EX), 괴이 소재(Material), 이름/수식어 검색어(Keywords)를
+ * 몬스터 종류, 괴이 레벨(EX), 괴이 소재(Material), 이름/수식어 검색어(Keywords)를
  * 단일 파이프라인으로 통합 평가하고 DOM 표시 및 상태 구독을 관리합니다.
  * 
  * Content Script (브라우저 전역 스코프) 및 Node.js (CommonJS / ESM) 모두 호환
  */
 (function (global) {
+  const anomalyData = global.AnomalyData ?? require("./anomaly.data.js");
+
   // search-parser 의존성 로드 또는 fallback
   let searchParserModule = null;
   if (typeof require !== "undefined") {
@@ -82,11 +84,22 @@
      */
     constructor(options = {}) {
       this._searchParser = options.searchParser || resolveSearchParser();
+      this.typeCode = null;
       this.exLevel = null;
       this.exMaterial = null;
       this.rawKeyword = "";
       this.parsedKeywords = [];
       this.listeners = new Set();
+    }
+
+    /**
+     * 몬스터 종류 설정 (null 또는 "all"은 전체)
+     * @param {string|null} code
+     * @returns {FilterManager}
+     */
+    setTypeCode(code) {
+      this.typeCode = code && code !== "all" ? String(code) : null;
+      return this;
     }
 
     /**
@@ -105,26 +118,36 @@
         this.exLevel = null;
       } else {
         this.exLevel = normalizedLevel;
+        // EX7과 EX8처럼 소재를 공유하면 기존 선택을 유지한다.
+        if (this.exMaterial && !anomalyData.getMaterial(this.exLevel, this.exMaterial)) {
+          this.exMaterial = null;
+        }
       }
       return this;
     }
 
     /**
-     * 괴이 소재 설정 (동일 소재 전달 시 토글 해제 지원)
+     * 괴이 소재 설정 (선택 표시된 셀을 다시 누르면 해제)
      * @param {string|null} material - 예: "견골", "중용골", "흉비늘"
+     * @param {string|number} [rowLevel] 매트릭스에서 클릭한 소재의 EX 행
      * @returns {FilterManager}
      */
-    setExMaterial(material) {
+    setExMaterial(material, rowLevel) {
       if (material === null || material === undefined || material === "") {
         this.exMaterial = null;
         return this;
       }
 
       const normalizedMaterial = String(material).trim();
-      if (!normalizedMaterial || this.exMaterial === normalizedMaterial) {
+      // 같은 소재도 다른 EX 행에서는 선택 표시가 없으므로 새 선택으로 처리한다.
+      const otherRow = this.exLevel !== null && rowLevel != null && String(rowLevel) !== this.exLevel;
+      if (!normalizedMaterial || (!otherRow && this.exMaterial === normalizedMaterial)) {
         this.exMaterial = null;
       } else {
         this.exMaterial = normalizedMaterial;
+        if (otherRow || (this.exLevel && !anomalyData.getMaterial(this.exLevel, this.exMaterial))) {
+          this.exLevel = null;
+        }
       }
       return this;
     }
@@ -148,6 +171,7 @@
      * @returns {FilterManager}
      */
     resetAll() {
+      this.typeCode = null;
       this.exLevel = null;
       this.exMaterial = null;
       this.rawKeyword = "";
@@ -155,12 +179,23 @@
       return this;
     }
 
+    /** @returns {number} 소재 조건만 적용했을 때 표시되는 몬스터 수 */
+    showOnlyMaterial(material) {
+      return this.resetAll().setExMaterial(material).apply();
+    }
+
+    /** @returns {number} 레벨 조건만 적용했을 때 표시되는 몬스터 수 */
+    showOnlyLevel(level) {
+      return this.resetAll().setExLevel(level).apply();
+    }
+
     /**
      * 현재 필터 상태 스냅샷 반환
-     * @returns {{ exLevel: string|null, exMaterial: string|null, rawKeyword: string, parsedKeywords: Array<{ name: string, isNormalOnly: boolean, isVariantOnly: boolean, isApexOnly: boolean }> }}
+     * @returns {{ typeCode: string|null, exLevel: string|null, exMaterial: string|null, rawKeyword: string, parsedKeywords: Array<{ name: string, isNormalOnly: boolean, isVariantOnly: boolean, isApexOnly: boolean }> }}
      */
     getState() {
       return {
+        typeCode: this.typeCode,
         exLevel: this.exLevel,
         exMaterial: this.exMaterial,
         rawKeyword: this.rawKeyword,
@@ -170,11 +205,16 @@
 
     /**
      * 단일 몬스터 데이터 또는 DOM 행 요소가 현재 필터 조건을 만족하는지 평가
-     * @param {Object} rowData - { name, anomalyLevel, anomalyAfflicted } 또는 dataset을 가진 DOM 요소
+     * @param {Object} rowData - { name, type, anomalyLevel, anomalyAfflicted } 또는 dataset을 가진 DOM 요소
      * @returns {boolean}
      */
     evaluateRow(rowData) {
       if (!rowData) return false;
+
+      const type = rowData.dataset?.type ?? rowData.type;
+      if (this.typeCode !== null && String(type) !== this.typeCode) {
+        return false;
+      }
 
       // DOM dataset 또는 일반 객체 속성 추출
       const name =
@@ -261,6 +301,9 @@
 
       let visibleCount = 0;
       for (const row of rows) {
+        if (row?.dataset?.mhrEmpty !== undefined) {
+          continue;
+        }
         const isMatch = this.evaluateRow(row);
         if (row && row.style) {
           row.style.display = isMatch ? "table-row" : "none";

@@ -19,6 +19,7 @@ test('FilterManager initializes with empty state', () => {
   const fm = new FilterManager();
   const state = fm.getState();
 
+  assert.strictEqual(state.typeCode, null);
   assert.strictEqual(state.exLevel, null);
   assert.strictEqual(state.exMaterial, null);
   assert.strictEqual(state.rawKeyword, '');
@@ -101,12 +102,14 @@ test('FilterManager handles setKeyword and parsed keywords', () => {
 
 test('FilterManager resetAll resets all filter states', () => {
   const fm = new FilterManager();
+  fm.setTypeCode('wyvern');
   fm.setExLevel('4');
   fm.setExMaterial('견골');
   fm.setKeyword('레이아@');
 
   fm.resetAll();
   const state = fm.getState();
+  assert.strictEqual(state.typeCode, null);
   assert.strictEqual(state.exLevel, null);
   assert.strictEqual(state.exMaterial, null);
   assert.strictEqual(state.rawKeyword, '');
@@ -328,5 +331,151 @@ test('FilterManager evaluates real monstersData correctly', () => {
   assert.ok(apexMonsters.length > 0, 'Should find Apex monsters in dataset');
   for (const m of apexMonsters) {
     assert.ok(m.name.includes('주인'), `Monster ${m.name} should include '주인'`);
+  }
+});
+
+test('FilterManager combines type with name, level and material and skips the empty row', () => {
+  const fm = new FilterManager();
+  const rows = [
+    { dataset: { name: '리오레이아', type: 'wyvern', anomalyLevel: '3', anomalyAfflicted: '비늘' }, style: {} },
+    { dataset: { name: '리오레이아 아종', type: 'other', anomalyLevel: '3', anomalyAfflicted: '비늘' }, style: {} },
+    { dataset: { name: '리오레이아 희소종', type: 'wyvern', anomalyLevel: '7', anomalyAfflicted: '흉피' }, style: {} },
+    { dataset: { mhrEmpty: '' }, style: { display: 'none' } },
+  ];
+
+  assert.equal(fm.setTypeCode('wyvern'), fm);
+  fm.setKeyword('레이아').setExLevel('3').setExMaterial('비늘');
+  assert.equal(fm.apply(rows), 1);
+  assert.deepEqual(rows.map(row => row.style.display), ['table-row', 'none', 'none', 'none']);
+  assert.equal(fm.evaluateRow({ ...rows[0].dataset, type: 'wyvern' }), true);
+  assert.equal(fm.evaluateRow({ ...rows[0].dataset, type: 'other' }), false);
+  assert.equal(fm.setTypeCode('wyvern').apply(rows), 1);
+  assert.equal(fm.setTypeCode('all').apply(rows), 2);
+  assert.equal(fm.setTypeCode('other').setExLevel('5').apply(rows), 0);
+  assert.equal(fm.setTypeCode(null).getState().typeCode, null);
+  assert.equal(fm.resetAll().apply(rows), 3);
+  assert.equal(rows[3].style.display, 'none');
+});
+
+test('FilterManager combines documented anomaly filters and resets reverse lookups to a single condition', () => {
+  const fm = new FilterManager();
+  const rows = monstersData.map(({ name, anomaly }) => ({
+    name, anomalyLevel: anomaly.level, anomalyAfflicted: anomaly.afflicted, style: {},
+  }));
+  const previousBody = common.table.body;
+  common.table.body = { querySelectorAll: () => rows };
+
+  try {
+    assert.equal(fm.setExLevel('3').apply(), 8);
+    assert.equal(fm.setExMaterial('비늘').apply(), 4);
+    assert.equal(fm.setKeyword('레이아').apply(), 1);
+    assert.equal(fm.setExLevel('5').apply(), 0);
+    assert.equal(fm.resetAll().apply(), rows.length);
+
+    fm.setTypeCode('other').setKeyword('레이아').setExLevel('5');
+    assert.equal(fm.showOnlyMaterial('흉피'), 3);
+    assert.deepEqual(fm.getState(), {
+      typeCode: null,
+      exLevel: null,
+      exMaterial: '흉피',
+      rawKeyword: '',
+      parsedKeywords: [],
+    });
+    assert.equal(fm.showOnlyMaterial('흉피'), 3);
+    assert.equal(fm.setExLevel('7').apply(), 2);
+    assert.equal(fm.setExLevel('8').apply(), 1);
+    fm.setTypeCode('other').setKeyword('레이아');
+    assert.equal(fm.showOnlyLevel('EX3'), 8);
+    assert.deepEqual(fm.getState(), {
+      typeCode: null,
+      exLevel: '3',
+      exMaterial: null,
+      rawKeyword: '',
+      parsedKeywords: [],
+    });
+  } finally {
+    common.table.body = previousBody;
+  }
+});
+
+test('Switching from EX8 blood to EX9 clears blood before notifying the UI', () => {
+  const fm = new FilterManager();
+  const rows = monstersData.map(({ name, anomaly }) => ({
+    name, anomalyLevel: anomaly.level, anomalyAfflicted: anomaly.afflicted, style: {},
+  }));
+  const updates = [];
+  fm.subscribe(state => updates.push(state));
+  assert.equal(fm.setExLevel(8).setExMaterial('흉피').apply(rows), 1);
+  assert.equal(fm.setExLevel('EX9').apply(rows), 2);
+  assert.equal(updates.length, 2);
+  assert.equal(updates[1].exLevel, '9');
+  assert.equal(updates[1].exMaterial, null);
+  assert.equal(updates[1].visibleCount, 2);
+  assert.deepEqual(rows.filter(row => row.style.display !== 'none').map(row => row.anomalyLevel), [9, 9]);
+});
+
+test('Only incompatible EX and material filters are replaced, even when no rows match', () => {
+  const fm = new FilterManager();
+  fm.setTypeCode('5').setKeyword('혼돈').setExLevel(8).setExMaterial('흉피');
+  fm.setExLevel(7);
+  assert.equal(fm.getState().exMaterial, '흉피');
+  fm.setExLevel(7);
+  assert.equal(fm.getState().exLevel, null);
+  assert.equal(fm.getState().exMaterial, '흉피');
+  fm.setExLevel(9);
+  assert.equal(fm.getState().exMaterial, null);
+  fm.setExMaterial('흉피');
+  assert.equal(fm.getState().exLevel, null);
+  assert.equal(fm.getState().exMaterial, '흉피');
+  assert.equal(fm.getState().typeCode, '5');
+  assert.equal(fm.getState().rawKeyword, '혼돈');
+});
+
+test('Every matrix button selects its material and only a pressed button toggles it off', () => {
+  const fm = new FilterManager();
+  const pairs = new Map();
+  for (const monster of monstersData) {
+    const { level: exLevel, afflicted } = monster.anomaly;
+    if (!afflicted) {
+      continue;
+    }
+    const level = String(exLevel);
+    if (!pairs.has(level)) {
+      pairs.set(level, new Set());
+    }
+    for (const name of afflicted.split('/')) {
+      pairs.get(level).add(name);
+    }
+  }
+
+  for (const [level, available] of pairs) {
+    for (const [row, materials] of pairs) {
+      for (const name of materials) {
+        const context = `EX${level} / EX${row} ${name}`;
+        fm.resetAll().setExMaterial(name, row).setExLevel(level);
+        assert.equal(fm.exLevel, level, context);
+        assert.equal(fm.exMaterial, available.has(name) ? name : null, context);
+
+        fm.resetAll().setExLevel(level).setExMaterial(name, row);
+        assert.equal(fm.exLevel, level === row ? level : null, context);
+        assert.equal(fm.exMaterial, name, context);
+        fm.setExMaterial(name, row);
+        assert.equal(fm.exMaterial, null, context);
+      }
+    }
+  }
+});
+
+test('A shared material clicked in the other EX row stays selected without the previous EX constraint', () => {
+  for (const name of ['흉피', '흉깨끗한피', '흉농혈']) {
+    for (const [from, to] of [[7, 8], [8, 7]]) {
+      const fm = new FilterManager();
+      fm.setKeyword('혼돈').setTypeCode('10').setExLevel(from).setExMaterial(name, from);
+      fm.setExMaterial(name, to);
+      assert.equal(fm.exMaterial, name);
+      assert.equal(fm.exLevel, null);
+      assert.equal(fm.rawKeyword, '혼돈');
+      assert.equal(fm.typeCode, '10');
+    }
   }
 });
