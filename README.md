@@ -120,7 +120,7 @@ mhr-inven-monster-extension/
 
 개발과 테스트의 기준 환경은 **Node.js 24.x**입니다. 저장소 루트에서 패키지 설치나 빌드 없이 실행합니다. 구현 제약과 작업별 검증 기준은 [AGENTS.md의 Project Rules](./AGENTS.md#project-rules)를 참고하세요.
 
-새 작업을 시작하거나 PR을 병합할 때는 [GitHub Flow 브랜치 전략](./AGENTS.md#브랜치-전략)을 따릅니다. 최신 `main`에서 작업 브랜치를 만들고 검토를 마친 뒤 `main`에 `--no-ff`로 병합해 푸시합니다.
+개인 작업은 최신 `main`에서 만든 로컬 브랜치에서 진행합니다. 검증 후 로컬 `main`에 `--no-ff`로 병합하고 `main`만 푸시합니다. 작업 브랜치 정리와 PR 사용 기준은 [브랜치 전략](./AGENTS.md#브랜치-전략)을 참고하세요.
 
 ### 몬스터 데이터 수정
 

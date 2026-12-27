@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-* GitHub Flow에 따라 작업 브랜치를 `main`에 `--no-ff`로 병합하고 푸시하는 절차를 정했습니다. Spec Kit의 헌법 확인 기준을 `AGENTS.md`의 프로젝트 규칙으로 통일했습니다.
+* 개인 작업은 PR 없이 로컬 `main`에 `--no-ff`로 병합하고 `main`만 푸시하도록 브랜치 전략을 정했습니다. Spec Kit의 헌법 확인 기준을 `AGENTS.md`의 프로젝트 규칙으로 통일했습니다.
 
 ---
 
