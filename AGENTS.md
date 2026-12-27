@@ -254,17 +254,29 @@ AI 에이전트의 규칙·프롬프트·작업 계약·실행 하네스를 설�
 
 인벤의 몬스터헌터 라이즈·선브레이크 몬스터 페이지에 검색, 괴이 탐구 필터와 공략 정보를 추가하는 Chrome Manifest V3 확장 프로그램입니다.
 
-- 현재 프로젝트 규칙은 이 섹션에서 관리합니다. 공용 기술 규칙은 작업에 따라 [JavaScript](rules/styles/javascript.md)와 [HTML/CSS](rules/styles/html-css.md)를 참조합니다.
+- 프로젝트 규칙은 이 섹션에서 관리합니다. 기준이 바뀌면 여기에서 변경 이유와 적용 범위를 밝히고, 영향을 받는 [개발 안내](README.md#개발-및-검증)와 검증 항목을 함께 갱신합니다. 공용 기술 규칙은 작업에 따라 [JavaScript](rules/styles/javascript.md)와 [HTML/CSS](rules/styles/html-css.md)를 참조합니다.
 - [설계 명세](docs/superpowers/specs/2026-09-02-monster-extension-enhancements-design.md)와 [구현 계획](docs/superpowers/plans/2026-09-02-monster-extension-enhancements.md)은 당시 결정의 배경과 작업 순서를 확인할 때 사용합니다. 과거 계획의 체크리스트를 새 작업에 일괄 적용하지 않습니다.
-- Spec Kit(`.agent/`, `.specify/`)은 선택 도구입니다. 사용할 때도 이 섹션을 기준으로 헌법 확인을 수행합니다. 도구가 공용 관리 블록이나 관리 파일을 덮어쓰지 않도록 합니다.
+- Spec Kit은 선택 도구입니다. [헌법 확인](.specify/memory/constitution.md)도 이 섹션을 기준으로 수행합니다. 도구가 공용 관리 블록이나 관리 파일을 덮어쓰지 않도록 합니다.
+
+## 브랜치 전략
+
+GitHub Flow를 따릅니다. `main`을 유일한 통합 브랜치로 유지하며 `develop`은 사용하지 않습니다.
+
+1. 최신 `main`에서 작업마다 목적이 드러나는 브랜치를 만듭니다(예: `fix/material-filter`). `main`에 직접 작업 커밋을 만들지 않습니다.
+2. [검증](#검증과-릴리스)을 마친 작업 브랜치를 푸시하고 `main`을 대상으로 Pull Request(PR)를 열어 변경 내용과 검증 결과를 검토합니다.
+3. 로컬 `main`을 최신 `origin/main`과 동기화하고 작업 브랜치의 최신 커밋이 PR에서 검토한 커밋과 일치하는지 확인합니다.
+4. 작업 단위별 이력을 남기기 위해 `main`에서 `git merge --no-ff <작업-브랜치>`로 병합 커밋을 만듭니다. Squash나 Rebase 방식으로 병합하지 않습니다.
+5. 병합 결과와 푸시할 커밋 범위를 확인하고 `git push origin main`으로 반영합니다. 원격 변경으로 푸시가 거절되면 강제 푸시하지 않고 차이를 확인해 다시 검증합니다.
+
+에이전트는 커밋, 푸시, PR 생성, 병합을 각각 사용자가 요청하거나 승인한 범위에서만 실행합니다.
 
 ## 구현 제약
 
 - [manifest.json](manifest.json)이 실행 구성의 원본입니다. 런타임 라이브러리나 번들러 없이 순수 JavaScript와 CSS를 로드합니다. Content Script는 선언 순서대로 전역 식별자를 공유하므로 브라우저 진입 코드에 정적 `import`나 `export`를 사용하지 않습니다. 로딩 순서 변경 시 의존 관계와 Manifest 테스트를 함께 확인합니다.
 - 탭 URL 확인에 쓰는 `tabs` 권한만 유지하며 스크립트 주입은 인벤 몬스터 경로로 한정합니다. 권한이나 주입 범위 확대는 필요성과 사용자 영향을 먼저 검토하고 승인된 범위를 테스트에 반영합니다.
 - 인벤 DOM 탐색은 `common.js`의 공통 참조를 활용합니다. 대상 요소가 없을 때 원본 페이지 동작을 방해하지 않도록 처리합니다. UI 변경 시 키보드 조작과 선택·펼침 상태 표시를 유지합니다.
-- 검색 문법은 `search-parser.js`, 이름·레벨·소재 조건의 결합과 결과 행 표시는 [FilterManager](src/content/filter-state.js)가 담당합니다. UI에서 별도의 필터 상태나 행 표시 규칙을 만들지 않습니다.
-- [몬스터 데이터](src/content/monsters.data.js)는 인벤 표기와 일치하는 고유 이름과 0~9 범위의 괴이 레벨을 유지합니다. [괴이 탐구 메모](docs/괴이탐구.txt)는 대조용 참고 자료입니다.
+- 검색 문법은 [search-parser.js](src/content/search-parser.js), 이름·종별·레벨·소재 조건의 결합과 결과 행 표시는 [FilterManager](src/content/filter-state.js)가 담당합니다. UI에서 별도의 필터 상태나 행 표시 규칙을 만들지 않습니다.
+- [몬스터 데이터](src/content/monsters.data.js)는 인벤의 `data-name`과 일치하는 고유 이름을 사용합니다. 괴이 등급과 소재는 [괴이 소재 그룹](src/content/anomaly.data.js)에서 관리합니다. 몬스터의 `anomaly`는 EX1~EX9 그룹 ID를 참조하며, 해당 그룹이 없으면 필드를 생략하고 조회 시 레벨 0으로 처리합니다. [괴이 탐구 메모](docs/괴이탐구.txt)는 대조용 참고 자료입니다.
 
 ## 검증과 릴리스
 
